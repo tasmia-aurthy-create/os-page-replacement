@@ -22,12 +22,68 @@ def fifo(requests, frames):
 
     return faults, log
 
+def lru(requests, frames):
+    """Least Recently Used: evict the page unused for the longest time."""
+    memory = []   # least recently used first, most recently used last
+    log = []
+    faults = 0
+
+    for page in requests:
+        if page in memory:
+            memory.remove(page)
+            memory.append(page)   # move to "most recent" end
+            log.append({"page": page, "fault": False,
+                        "evicted": None, "memory": list(memory)})
+        else:
+            faults += 1
+            evicted = None
+            if len(memory) == frames:
+                evicted = memory.pop(0)   # least recently used
+            memory.append(page)
+            log.append({"page": page, "fault": True,
+                        "evicted": evicted, "memory": list(memory)})
+
+    return faults, log
+
+
+def clock(requests, frames):
+    """Clock (second chance): circular buffer with a use bit per page."""
+    slots = [None] * frames
+    use = [0] * frames
+    hand = 0
+    log = []
+    faults = 0
+
+    for page in requests:
+        if page in slots:
+            use[slots.index(page)] = 1   # hit: give it a second chance
+            log.append({"page": page, "fault": False,
+                        "evicted": None, "memory": list(slots)})
+        else:
+            faults += 1
+            evicted = None
+            while True:
+                if slots[hand] is None or use[hand] == 0:
+                    evicted = slots[hand]
+                    slots[hand] = page
+                    use[hand] = 1
+                    hand = (hand + 1) % frames
+                    break
+                use[hand] = 0            # clear the use bit, move on
+                hand = (hand + 1) % frames
+            log.append({"page": page, "fault": True,
+                        "evicted": evicted, "memory": list(slots)})
+
+    return faults, log
+
 
 if __name__ == "__main__":
     refs = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2]
-    faults, log = fifo(refs, 3)
-    for step in log:
-        print(step)
-    print("Total faults:", faults)
-    assert faults == 10, "FIFO should give 10 faults on this example"
-    print("Test passed!")
+    for name, algo in [("FIFO", fifo), ("LRU", lru), ("Clock", clock)]:
+        faults, log = algo(refs, 3)
+        print(name, "faults:", faults)
+
+    assert fifo(refs, 3)[0] == 10
+    assert lru(refs, 3)[0] == 9
+    assert clock(refs, 3)[0] == 9
+    print("All tests passed!")
