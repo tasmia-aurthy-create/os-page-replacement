@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page Replacement &amp; Thrashing Visualizer</title>
+<style>
+  :root {
+    --bg:#0f1117; --panel:#181b24; --border:#2a2f3d; --text:#e6e8ee;
+    --muted:#8b93a7; --accent:#5b8def; --ok:#3ecf8e; --bad:#ff6b6b; --warn:#f5a524;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family: system-ui, Segoe UI, Roboto, sans-serif; padding:24px; }
+  h1 { margin:0 0 4px; font-size:24px; }
+  .sub { color:var(--muted); margin-bottom:20px; }
+  .panel { background:var(--panel); border:1px solid var(--border);
+           border-radius:12px; padding:16px; margin-bottom:16px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  input { background:#0f1117; color:var(--text); border:1px solid var(--border);
+          border-radius:8px; padding:10px; font-size:15px; }
+  #refs { width:100%; }
+  #frames { width:90px; }
+  .row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
+  .grow { flex:1; min-width:240px; }
+  button { background:var(--accent); color:white; border:0; border-radius:8px;
+           padding:10px 18px; font-size:15px; cursor:pointer; }
+  button:hover { filter:brightness(1.1); }
+  button.ghost { background:transparent; border:1px solid var(--border);
+                 color:var(--muted); padding:6px 12px; font-size:13px; }
+  button.ghost:hover { color:var(--text); border-color:var(--accent); }
+  .presets { margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;
+             align-items:center; color:var(--muted); font-size:13px; }
+  #error { color:var(--bad); margin-top:10px; min-height:18px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; }
+  .card h3 { margin:0 0 8px; }
+  .big { font-size:34px; font-weight:700; }
+  .muted { color:var(--muted); font-size:13px; }
+  .bar { height:8px; background:#0f1117; border-radius:4px; margin:10px 0; overflow:hidden; }
+  .bar > div { height:100%; background:var(--bad); }
+  .badge { display:inline-block; padding:3px 10px; border-radius:999px;
+           font-size:12px; font-weight:600; }
+  .healthy { background:rgba(62,207,142,.15); color:var(--ok); }
+  .mild { background:rgba(245,165,36,.15); color:var(--warn); }
+  .thrash { background:rgba(255,107,107,.15); color:var(--bad); }
+  .tabs { display:flex; gap:8px; margin-bottom:12px; }
+  .tab { background:transparent; border:1px solid var(--border); color:var(--muted); }
+  .tab.active { background:var(--accent); color:white; border-color:var(--accent); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { padding:8px 10px; text-align:left; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-weight:500; }
+  .fault { color:var(--bad); font-weight:600; }
+  .hit { color:var(--ok); font-weight:600; }
+  .frame { display:inline-block; min-width:28px; text-align:center; margin-right:4px;
+           padding:3px 6px; border:1px solid var(--border); border-radius:6px; }
+  .frame.new { border-color:var(--accent); background:rgba(91,141,239,.15); }
+  .scroll { max-height:420px; overflow:auto; }
+</style>
+</head>
+<body>
+  <h1>Page Replacement &amp; Thrashing Visualizer</h1>
+  <div class="sub">Compare FIFO, LRU and Clock on the same page-request sequence.</div>
+
+  <div class="panel">
+    <div class="row">
+      <div class="grow">
+        <label for="refs">Page request sequence (numbers separated by spaces or commas)</label>
+        <input id="refs" value="7 0 1 2 0 3 0 4 2 3 0 3 2">
+      </div>
+      <div>
+        <label for="frames">Frames</label>
+        <input id="frames" type="number" min="1" max="20" value="3">
+      </div>
+      <button onclick="run()">Run</button>
+    </div>
+    <div class="presets">
+      Presets:
+      <button class="ghost" onclick="preset('7 0 1 2 0 3 0 4 2 3 0 3 2',3)">Classic</button>
+      <button class="ghost" onclick="preset('1 2 3 4 1 2 5 1 2 3 4 5',3)">Belady (3 frames)</button>
+      <button class="ghost" onclick="preset('1 2 3 4 1 2 5 1 2 3 4 5',4)">Belady (4 frames)</button>
+      <button class="ghost" onclick="preset('1 2 3 4 5 1 2 3 4 5 1 2 3 4 5 1 2 3 4 5',3)">Thrashing</button>
+      <button class="ghost" onclick="preset('1 2 1 2 3 1 2 1 2 3 1 2 1 2 3',3)">Healthy</button>
+    </div>
+    <div id="error"></div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="panel" id="detail" style="display:none">
+    <div class="tabs" id="tabs"></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Step</th><th>Page</th><th>Result</th><th>Evicted</th><th>Frames</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </div>
+
+<script>
+  let DATA = null;
+  let current = "FIFO";
+
+  function preset(refs, frames) {
+    document.getElementById("refs").value = refs;
+    document.getElementById("frames").value = frames;
+    run();
+  }
+
+  async function run() {
+    const refs = document.getElementById("refs").value;
+    const frames = document.getElementById("frames").value;
+    const err = document.getElementById("error");
+    err.textContent = "";
+    try {
+      const res = await fetch("/api/run?refs=" + encodeURIComponent(refs) +
+                              "&frames=" + encodeURIComponent(frames));
+      const data = await res.json();
+      if (!res.ok) { err.textContent = data.error; return; }
+      DATA = data;
+      render();
+    } catch (e) {
+      err.textContent = "Could not reach the server. Is server.py running?";
+    }
+  }
+
+  function verdict(a) {
+    if (a.windows === 0) return ["Too short to judge", "mild"];
+    if (a.thrashing_pct > 50) return ["Thrashing", "thrash"];
+    if (a.thrashing_pct > 0) return ["Some thrashing", "mild"];
+    return ["Healthy", "healthy"];
+  }
+
+  function render() {
+    const algos = DATA.algorithms;
+    const total = DATA.requests.length;
+
+    // Summary cards
+    document.getElementById("cards").innerHTML = Object.keys(algos).map(name => {
+      const a = algos[name];
+      const [label, cls] = verdict(a);
+      const faultPct = Math.round(100 * a.faults / total);
+      return `<div class="panel card">
+        <h3>${name}</h3>
+        <div class="big">${a.faults} <span class="muted">faults / ${total}</span></div>
+        <div class="bar"><div style="width:${faultPct}%"></div></div>
+        <div class="muted">Hit rate: ${a.hit_rate}%</div>
+        <div class="muted" style="margin:6px 0">Thrashing windows: ${a.flagged}/${a.windows}</div>
+        <span class="badge ${cls}">${label}</span>
+      </div>`;
+    }).join("");
+
+    // Tabs
+    document.getElementById("detail").style.display = "block";
+    document.getElementById("tabs").innerHTML = Object.keys(algos).map(name =>
+      `<button class="tab ${name === current ? "active" : ""}"
+               onclick="selectTab('${name}')">${name}</button>`).join("");
+
+    // Step table
+    const log = algos[current].log;
+    document.getElementById("rows").innerHTML = log.map((s, i) => {
+      const frames = s.memory.map(p =>
+        `<span class="frame ${s.fault && p === s.page ? "new" : ""}">${p === null ? "–" : p}</span>`
+      ).join("");
+      return `<tr>
+        <td>${i + 1}</td><td>${s.page}</td>
+        <td class="${s.fault ? "fault" : "hit"}">${s.fault ? "FAULT" : "HIT"}</td>
+        <td>${s.evicted === null ? "–" : s.evicted}</td>
+        <td>${frames}</td></tr>`;
+    }).join("");
+  }
+
+  function selectTab(name) { current = name; render(); }
+
+  run();
+</script>
+</body>
+</html>
