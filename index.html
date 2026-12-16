@@ -71,6 +71,13 @@
   .slot.on-fault { border-color:var(--bad); background:rgba(255,107,107,.25);
                    box-shadow:0 0 12px rgba(255,107,107,.45); }
   .status { width:150px; flex-shrink:0; font-size:13px; }
+  .legend { display:flex; gap:20px; flex-wrap:wrap; font-size:13px; margin:8px 0; }
+  .legend span { display:flex; gap:8px; align-items:center; }
+  #plot { position:relative; }
+  #plot svg { width:100%; display:block; }
+  #tip { position:absolute; display:none; pointer-events:none; background:#0f1117;
+         border:1px solid var(--border); border-radius:8px; padding:8px 10px;
+         font-size:12px; line-height:1.6; white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -118,6 +125,13 @@
     <div id="lanes"></div>
   </div>
 
+  <div class="panel" id="chart" style="display:none">
+    <b>Fault rate so far</b>
+    <div class="muted">Faults &divide; requests. Lower is better. Press Play to draw it.</div>
+    <div class="legend" id="legend"></div>
+    <div id="plot"><div id="svgbox"></div><div id="tip"></div></div>
+  </div>
+
   <div class="panel" id="detail" style="display:none">
     <div class="tabs" id="tabs"></div>
     <div class="scroll"><table>
@@ -154,7 +168,70 @@
     document.getElementById("playBtn").textContent = "Pause";
   }
 
+  const SERIES = { FIFO: ["#338ced", ""], LRU: ["#e76624", "8 5"], Clock: ["#00a888", "2 4"] };
+  const W = 1000, H = 230, L = 46, R = 14, T = 10, B = 26;
+  const X = i => L + (DATA.requests.length < 2 ? 0 : i * (W - L - R) / (DATA.requests.length - 1));
+  const Y = v => T + (100 - v) * (H - T - B) / 100;
+
+  function rates(log) {
+    let f = 0;
+    return log.map((s, i) => { f += s.fault; return 100 * f / (i + 1); });
+  }
+
+  function drawChart() {
+    document.getElementById("chart").style.display = "block";
+    const n = DATA.requests.length;
+    let svg = "";
+    [0, 25, 50, 75, 100].forEach(v => {
+      svg += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a2f3d"/>
+              <text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#8b93a7">${v}%</text>`;
+    });
+    svg += `<text x="${L}" y="${H - 6}" font-size="11" fill="#8b93a7">request 1</text>`;
+    if (n > 1) svg += `<text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="11" fill="#8b93a7">request ${n}</text>`;
+    let legend = "";
+    for (const [name, a] of Object.entries(DATA.algorithms)) {
+      const [color, dash] = SERIES[name];
+      const r = rates(a.log).slice(0, pos);
+      if (r.length) {
+        svg += `<polyline fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="${dash}"
+                  stroke-linejoin="round" points="${r.map((v, i) => X(i) + "," + Y(v)).join(" ")}"/>
+                <circle cx="${X(r.length - 1)}" cy="${Y(r[r.length - 1])}" r="4" fill="${color}"
+                  stroke="#181b24" stroke-width="2"/>`;
+      }
+      legend += `<span><svg width="30" height="8"><line x1="0" x2="30" y1="4" y2="4" stroke="${color}"
+                   stroke-width="2" stroke-dasharray="${dash}"/></svg>${name}
+                   ${r.length ? Math.round(r[r.length - 1]) + "%" : ""}</span>`;
+    }
+    svg += `<line id="cross" y1="${T}" y2="${H - B}" stroke="#8b93a7" visibility="hidden"/>`;
+    document.getElementById("legend").innerHTML = legend;
+    document.getElementById("svgbox").innerHTML =
+      `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Fault rate over time for each algorithm">${svg}</svg>`;
+  }
+
+  const plot = document.getElementById("plot");
+  plot.addEventListener("mousemove", e => {
+    if (!DATA || !pos) return;
+    const box = plot.getBoundingClientRect();
+    const x = (e.clientX - box.left) * W / box.width;
+    const step = (W - L - R) / Math.max(1, DATA.requests.length - 1);
+    const i = Math.max(0, Math.min(pos - 1, Math.round((x - L) / step)));
+    const c = document.getElementById("cross");
+    c.setAttribute("x1", X(i)); c.setAttribute("x2", X(i)); c.setAttribute("visibility", "visible");
+    const tip = document.getElementById("tip");
+    tip.innerHTML = `<b>After request ${i + 1}</b><br>` + Object.entries(DATA.algorithms)
+      .map(([name, a]) => `${name}: ${Math.round(rates(a.log)[i])}%`).join("<br>");
+    tip.style.display = "block";
+    const px = X(i) * box.width / W;
+    tip.style.left = (px > box.width - 160 ? px - 150 : px + 12) + "px";
+    tip.style.top = "10px";
+  });
+  plot.addEventListener("mouseleave", () => {
+    document.getElementById("tip").style.display = "none";
+    document.getElementById("cross")?.setAttribute("visibility", "hidden");
+  });
+
   function drawPlayer() {
+    drawChart();
     const total = DATA.requests.length;
     document.getElementById("player").style.display = "block";
     document.getElementById("progress").textContent = pos === 0

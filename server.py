@@ -31,7 +31,10 @@ def run_all(refs, frames):
 
 def parse_refs(text):
     parts = text.replace(",", " ").split()
-    refs = [int(p) for p in parts]          # raises ValueError if not numbers
+    try:
+        refs = [int(p) for p in parts]
+    except ValueError:
+        raise ValueError("Page numbers must be whole numbers, like: 7 0 1 2")
     if not refs:
         raise ValueError("Enter at least one page number.")
     if len(refs) > 200:
@@ -39,6 +42,16 @@ def parse_refs(text):
     if any(r < 0 for r in refs):
         raise ValueError("Page numbers must be 0 or higher.")
     return refs
+
+
+def parse_frames(text):
+    try:
+        frames = int(text)
+    except ValueError:
+        frames = 0
+    if not 1 <= frames <= 20:
+        raise ValueError("Frames must be a whole number between 1 and 20.")
+    return frames
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -62,12 +75,10 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
         elif url.path == "/api/run":
-            query = parse_qs(url.query)
+            query = parse_qs(url.query, keep_blank_values=True)
             try:
                 refs = parse_refs(query.get("refs", [""])[0])
-                frames = int(query.get("frames", ["3"])[0])
-                if not 1 <= frames <= 20:
-                    raise ValueError("Frames must be between 1 and 20.")
+                frames = parse_frames(query.get("frames", ["3"])[0])
                 self.send_json(200, run_all(refs, frames))
             except ValueError as e:
                 self.send_json(400, {"error": str(e)})
