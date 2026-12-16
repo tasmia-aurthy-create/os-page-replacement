@@ -55,6 +55,22 @@
            padding:3px 6px; border:1px solid var(--border); border-radius:6px; }
   .frame.new { border-color:var(--accent); background:rgba(91,141,239,.15); }
   .scroll { max-height:420px; overflow:auto; }
+  .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+  .controls select { background:#0f1117; color:var(--text); border:1px solid var(--border);
+                     border-radius:8px; padding:9px; }
+  .lane { display:flex; gap:14px; align-items:center; padding:10px 0;
+          border-top:1px solid var(--border); }
+  .lane .name { width:150px; flex-shrink:0; }
+  .lane .name b { display:block; }
+  .slots { display:flex; gap:8px; flex-wrap:wrap; flex:1; }
+  .slot { width:46px; height:46px; display:flex; align-items:center; justify-content:center;
+          border:1px solid var(--border); border-radius:10px; font-weight:600;
+          transition:all .25s; }
+  .slot.on-hit { border-color:var(--ok); background:rgba(62,207,142,.25);
+                 box-shadow:0 0 12px rgba(62,207,142,.45); }
+  .slot.on-fault { border-color:var(--bad); background:rgba(255,107,107,.25);
+                   box-shadow:0 0 12px rgba(255,107,107,.45); }
+  .status { width:150px; flex-shrink:0; font-size:13px; }
 </style>
 </head>
 <body>
@@ -86,6 +102,22 @@
 
   <div class="cards" id="cards"></div>
 
+  <div class="panel" id="player" style="display:none">
+    <div class="controls">
+      <button onclick="togglePlay()" id="playBtn">Play</button>
+      <button class="ghost" onclick="pause(); move(-1)">Back</button>
+      <button class="ghost" onclick="pause(); move(1)">Step</button>
+      <button class="ghost" onclick="pause(); pos = 0; drawPlayer()">Reset</button>
+      <select id="speed" onchange="if (timer) { pause(); togglePlay(); }">
+        <option value="1200">Slow</option>
+        <option value="700" selected>Normal</option>
+        <option value="250">Fast</option>
+      </select>
+      <span class="muted" id="progress"></span>
+    </div>
+    <div id="lanes"></div>
+  </div>
+
   <div class="panel" id="detail" style="display:none">
     <div class="tabs" id="tabs"></div>
     <div class="scroll"><table>
@@ -97,6 +129,57 @@
 <script>
   let DATA = null;
   let current = "FIFO";
+  let pos = 0;        // how many requests have been played so far
+  let timer = null;
+  const HINTS = { FIFO: "oldest → newest", LRU: "least → most recent", Clock: "fixed slots" };
+
+  function pause() {
+    clearInterval(timer);
+    timer = null;
+    document.getElementById("playBtn").textContent = "Play";
+  }
+
+  function move(d) {
+    pos = Math.max(0, Math.min(DATA.requests.length, pos + d));
+    drawPlayer();
+  }
+
+  function togglePlay() {
+    if (timer) { pause(); return; }
+    if (pos === DATA.requests.length) pos = 0;
+    move(1);
+    timer = setInterval(() => {
+      if (pos >= DATA.requests.length) pause(); else move(1);
+    }, +document.getElementById("speed").value);
+    document.getElementById("playBtn").textContent = "Pause";
+  }
+
+  function drawPlayer() {
+    const total = DATA.requests.length;
+    document.getElementById("player").style.display = "block";
+    document.getElementById("progress").textContent = pos === 0
+      ? `Ready: ${total} requests`
+      : `Request ${pos} of ${total}: page ${DATA.requests[pos - 1]}`;
+    document.getElementById("lanes").innerHTML = Object.entries(DATA.algorithms).map(([name, a]) => {
+      const s = pos ? a.log[pos - 1] : null;
+      let slots = "";
+      for (let k = 0; k < DATA.frames; k++) {
+        const p = s && k < s.memory.length ? s.memory[k] : null;
+        const cls = s && p === s.page ? (s.fault ? "on-fault" : "on-hit") : "";
+        slots += `<div class="slot ${cls}">${p === null ? "" : p}</div>`;
+      }
+      const faults = a.log.slice(0, pos).filter(x => x.fault).length;
+      let msg = "";
+      if (s) msg = s.fault
+        ? `<span class="fault">FAULT</span>` + (s.evicted === null ? "" : `, evicted ${s.evicted}`)
+        : `<span class="hit">HIT</span>`;
+      return `<div class="lane">
+        <div class="name"><b>${name}</b><span class="muted">${HINTS[name]}</span></div>
+        <div class="slots">${slots}</div>
+        <div class="status">${msg}<div class="muted">Faults so far: ${faults}</div></div>
+      </div>`;
+    }).join("");
+  }
 
   function preset(refs, frames) {
     document.getElementById("refs").value = refs;
@@ -115,7 +198,10 @@
       const data = await res.json();
       if (!res.ok) { err.textContent = data.error; return; }
       DATA = data;
+      pause();
+      pos = 0;
       render();
+      drawPlayer();
     } catch (e) {
       err.textContent = "Could not reach the server. Is server.py running?";
     }
