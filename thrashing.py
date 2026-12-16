@@ -1,13 +1,14 @@
 def detect_thrashing(requests, log, frames, window=10, threshold=0.5):
-    """Slide a window over the run. For each step (once a full window exists),
-    compute the fault rate and the working-set size. Flag thrashing when
-    faults are frequent AND the program needs more distinct pages than
-    there are frames."""
+    """Flag a window as thrashing when the program keeps faulting on pages
+    it has already used AND needs more distinct pages than there are frames.
+    First-time (compulsory) faults don't count: more RAM can't prevent them."""
+    window = max(window, 2 * frames)   # window must be able to exceed frames
     results = []
     for i in range(window - 1, len(log)):
         start = i - window + 1
-        recent = log[start:i + 1]
-        fault_rate = sum(1 for step in recent if step["fault"]) / window
+        refaults = sum(1 for j in range(start, i + 1)
+                       if log[j]["fault"] and requests[j] in requests[:j])
+        fault_rate = refaults / window
         working_set = len(set(requests[start:i + 1]))
         results.append({
             "step": i,
