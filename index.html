@@ -3,19 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page Replacement &amp; Thrashing Visualizer</title>
+<title>Page Replacement &amp; Thrashing Visualizer &#127872;</title>
 <style>
   :root {
-    --bg:#0b0d13; --panel:#151923; --inset:#0f121a; --border:#293041; --text:#e8ebf2;
-    --muted:#8d96ab; --accent:#5b8def; --ok:#3ecf8e; --bad:#ff5d67; --warn:#f5a524;
+    --bg:#160a16; --panel:#251024; --inset:#1c0b1c; --border:#4d2449; --text:#fff0f8;
+    --muted:#c99abf; --accent:#e0368c; --ok:#5ee6b0; --bad:#ff5263; --warn:#ffc857;
   }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); padding:20px 14px 40px;
-         font-family:system-ui, Segoe UI, Roboto, sans-serif; }
+  body { margin:0; background:radial-gradient(circle at 50% -10%, #3b1238, var(--bg) 60%) var(--bg); color:var(--text); padding:20px 14px 40px;
+         font-family:"Trebuchet MS", system-ui, Segoe UI, sans-serif; }
   .wrap { max-width:980px; margin:0 auto; }
   header { display:flex; align-items:center; justify-content:space-between; gap:12px;
            flex-wrap:wrap; margin-bottom:14px; }
-  h1 { font-size:19px; margin:0; }
+  h1 { font-size:27px; margin:0; color:#ff8cc6; text-shadow:0 0 18px rgba(255,95,175,.7);
+       font-family:"Segoe Script", "Brush Script MT", cursive; }
+  .tag { font-size:12px; color:var(--muted); margin-top:2px; }
+  footer { text-align:center; color:var(--muted); font-size:12px; margin-top:22px; }
   [hidden] { display:none !important; }
   button, select, input { font:inherit; color:var(--text); }
   button { background:var(--panel); border:1px solid var(--border); border-radius:10px;
@@ -46,13 +49,13 @@
          background:var(--inset); border:1px solid var(--border); font-weight:600;
          transition:all .25s; }
   .req.done { opacity:.35; }
-  .req.now { border-color:var(--accent); background:rgba(91,141,239,.22);
-             box-shadow:0 0 16px rgba(91,141,239,.55); transform:scale(1.1); }
+  .req.now { border-color:var(--accent); background:rgba(255,95,175,.22);
+             box-shadow:0 0 16px rgba(255,95,175,.55); transform:scale(1.1); }
   .badge { letter-spacing:.06em; font-weight:700; font-size:12px; padding:5px 12px;
            border-radius:999px; background:var(--inset); color:var(--muted); }
-  .badge.hit { background:rgba(62,207,142,.16); color:var(--ok); }
-  .badge.fault { background:rgba(245,165,36,.16); color:var(--warn); }
-  .badge.evict { background:rgba(255,93,103,.16); color:var(--bad); }
+  .badge.hit { background:rgba(94,230,176,.16); color:var(--ok); }
+  .badge.fault { background:rgba(255,200,87,.16); color:var(--warn); }
+  .badge.evict { background:rgba(255,82,99,.16); color:var(--bad); }
 
   #callout { text-align:center; min-height:44px; display:grid; place-items:center;
              font-size:16px; font-weight:600; padding:8px 4px 0; }
@@ -66,17 +69,17 @@
           flex-direction:column; align-items:center; justify-content:center; gap:4px;
           transition:border-color .25s, background .25s, box-shadow .25s; }
   .clock .slot { position:absolute; width:82px; height:88px; max-width:none; }
-  .slot.full { border-style:solid; border-color:#3b4660; }
+  .slot.full { border-style:solid; border-color:#7a3a70; }
   .slot .num { font-size:34px; font-weight:700; line-height:1; transition:opacity .2s; }
   .slot .cue { font-size:11px; color:var(--muted); text-align:center; line-height:1.2; }
   .slot .cue.r1 { color:var(--ok); font-weight:700; font-size:13px; }
   .slot .cue.r0 { color:var(--bad); font-weight:700; font-size:13px; }
   .slot .lift .num, .slot.empty-now .num { opacity:0; }
-  .slot.g { border-color:var(--ok); background:rgba(62,207,142,.2);
-            box-shadow:0 0 26px rgba(62,207,142,.6); animation:pulse .65s ease; }
-  .slot.r { border-style:solid; border-color:var(--bad); background:rgba(255,93,103,.2);
-            box-shadow:0 0 26px rgba(255,93,103,.55); animation:shake .5s ease 2; }
-  .slot.a { border-style:solid; border-color:var(--warn); box-shadow:0 0 20px rgba(245,165,36,.5); }
+  .slot.g { border-color:var(--ok); background:rgba(94,230,176,.2);
+            box-shadow:0 0 26px rgba(94,230,176,.6); animation:pulse .65s ease; }
+  .slot.r { border-style:solid; border-color:var(--bad); background:rgba(255,82,99,.2);
+            box-shadow:0 0 26px rgba(255,82,99,.55); animation:shake .5s ease 2; }
+  .slot.a { border-style:solid; border-color:var(--warn); box-shadow:0 0 20px rgba(255,200,87,.5); }
   @keyframes pulse { 40% { transform:scale(1.14); } }
   @keyframes shake { 25% { transform:translateX(-6px) rotate(-2deg); }
                      75% { transform:translateX(6px) rotate(2deg); } }
@@ -104,14 +107,14 @@
          font-size:13px; color:var(--muted); }
   .cmp.on { color:var(--text); }
   .track { height:10px; border-radius:6px; background:var(--inset); overflow:hidden; }
-  .track i { display:block; height:100%; background:#46516b; transition:width .4s; }
+  .track i { display:block; height:100%; background:#7a3a70; transition:width .4s; }
   .cmp.on .track i { background:var(--accent); }
 
   /* Module 2 */
   .m2 { display:grid; gap:12px; }
   #procs { width:100%; accent-color:var(--accent); padding:0; }
   #chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
-  .chip { padding:5px 10px; border-radius:999px; font-size:12px; font-weight:700; color:#0b0d13; }
+  .chip { padding:6px 11px; border-radius:999px; font-size:12px; font-weight:700; color:#0b0d13; }
   .chip.off { background:var(--inset) !important; color:var(--muted); border:1px dashed var(--border); }
   #ram { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding-top:10px; }
   #ram.big { grid-template-columns:repeat(8,1fr); }
@@ -134,11 +137,11 @@
            letter-spacing:.12em; border:1px solid; transition:all .3s; }
   #alarm small { display:block; letter-spacing:0; font-weight:500; font-size:14px;
                  color:var(--text); margin-top:5px; }
-  #alarm.ok { color:var(--ok); border-color:rgba(62,207,142,.4); background:rgba(62,207,142,.1); }
-  #alarm.warn { color:var(--warn); border-color:rgba(245,165,36,.45); background:rgba(245,165,36,.1); }
-  #alarm.bad { color:var(--bad); border-color:var(--bad); background:rgba(255,93,103,.13);
+  #alarm.ok { color:var(--ok); border-color:rgba(94,230,176,.4); background:rgba(94,230,176,.1); }
+  #alarm.warn { color:var(--warn); border-color:rgba(255,200,87,.45); background:rgba(255,200,87,.1); }
+  #alarm.bad { color:var(--bad); border-color:var(--bad); background:rgba(255,82,99,.13);
                animation:alarm 1s infinite; }
-  @keyframes alarm { 50% { box-shadow:0 0 30px rgba(255,93,103,.55); } }
+  @keyframes alarm { 50% { box-shadow:0 0 30px rgba(255,82,99,.55); } }
   #rescue { background:var(--ok); border-color:var(--ok); color:#06130d; font-weight:700; }
 
   @media (max-width:560px) {
@@ -156,10 +159,10 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>See memory think</h1>
+    <div><h1>Story of My RAM &#127872;</h1><div class="tag">a page replacement &amp; thrashing visualizer</div></div>
     <div class="tabs">
-      <button id="tab1" class="on">1 &middot; Who gets kicked out?</button>
-      <button id="tab2">2 &middot; Too many programs</button>
+      <button id="tab1" class="on">1 &middot; Who&rsquo;s leaving the band?</button>
+      <button id="tab2">2 &middot; My Dell is crying</button>
     </div>
   </header>
 
@@ -202,23 +205,23 @@
     </div>
     <div class="wire" id="wire1">&#8595;</div>
     <div class="zone" id="ramZone">
-      <div class="zone-title"><span>RAM &middot; fast, but tiny</span><span id="progress"></span></div>
+      <div class="zone-title"><span>RAM &middot; fast, but tiny &#128133;</span><span id="progress"></span></div>
       <div id="frames"></div>
       <div id="callout"></div>
     </div>
     <div class="wire" id="wire2">&#8645;</div>
     <div class="zone">
-      <div class="zone-title"><span>Disk &middot; huge, but slow</span></div>
+      <div class="zone-title"><span>Disk C &middot; slow, basically a 50 km commute &#128652;</span></div>
       <div id="disk"></div>
     </div>
 
     <div class="stats">
-      <div class="stat"><b id="hits" style="color:var(--ok)">0</b><span>Hits</span></div>
-      <div class="stat"><b id="faults" style="color:var(--warn)">0</b><span>Page faults</span></div>
+      <div class="stat"><b id="hits" style="color:var(--ok)">0</b><span>Hits (slay)</span></div>
+      <div class="stat"><b id="faults" style="color:var(--warn)">0</b><span>Page faults (flop)</span></div>
       <div class="stat"><b id="rate">0%</b><span>Fault rate</span></div>
     </div>
     <div class="zone" style="margin-top:12px">
-      <div class="zone-title"><span>Same requests, every algorithm &middot; faults so far</span></div>
+      <div class="zone-title"><span>Battle of the algorithms &middot; faults so far</span></div>
       <div id="compare"></div>
     </div>
   </section>
@@ -236,7 +239,7 @@
     </div>
     <div id="alarm" class="ok"></div>
     <div class="zone">
-      <div class="zone-title"><span>RAM &middot; one color per process</span></div>
+      <div class="zone-title"><span>RAM &middot; one color per process (app)</span></div>
       <div id="ram"></div>
       <div class="swapline"><span id="down">&#8595;</span><span id="up">&#8593;</span></div>
       <div class="zone-title" style="justify-content:center">Disk / swap</div>
@@ -244,10 +247,11 @@
       <div class="gauge"><span>Waiting on disk</span><div class="track"><i id="diskBar"></i></div><b id="diskVal"></b></div>
     </div>
     <div class="row" style="justify-content:center">
-      <button id="rescue">Suspend 2 processes</button>
-      <button id="resume">Resume them</button>
+      <button id="rescue">Suspend 2 processes (save her)</button>
+      <button id="resume">Bring them back (delulu)</button>
     </div>
   </section>
+  <footer>made with &#128151; on a 2018 Dell Inspiron that deserves retirement</footer>
 </div>
 
 <script>
@@ -377,11 +381,11 @@ async function fly(from, to, text, color) {
 
 function victimReason(page, k) {
   const refs = data.requests;
-  if (algo === "FIFO") return "oldest in RAM";
-  if (algo === "LRU") return "unused the longest";
-  if (algo === "Clock") return "R = 0, its second chance is used up";
+  if (algo === "FIFO") return "oldest in RAM. she's entering her Zayn era";
+  if (algo === "LRU") return "unused the longest. ghosted 👻";
+  if (algo === "Clock") return "R = 0, second chance used up. shout out to my ex";
   const next = refs.indexOf(page, k + 1);
-  return next < 0 ? "never needed again" : "not needed for the longest time";
+  return next < 0 ? "never needed again. Optimal saw the future 🔮" : "not needed for the longest time. Black Magic fr 🔮";
 }
 
 async function stepOnce() {
@@ -392,9 +396,9 @@ async function stepOnce() {
   draw();
   const chip = $("queue").children[k];
   chip.classList.add("now");
-  say("", "CHECKING RAM", `Is page ${s.page} in RAM?`);
+  say("", "CHECKING RAM", `is page ${s.page} in RAM? 👀`);
   $("wire1").classList.add("live");
-  await fly(chip, $("frames"), s.page, "#5b8def");
+  await fly(chip, $("frames"), s.page, "#ff8cc6");
   $("wire1").classList.remove("live");
   if (!alive()) return;
 
@@ -405,7 +409,7 @@ async function stepOnce() {
       const cue = slot.querySelector(".cue");
       cue.textContent = "R = 1"; cue.className = "cue r1";
     }
-    say("hit", "HIT", `Page ${s.page} is already here. No disk trip.`);
+    say("hit", "HIT", `Page ${s.page} is already here. no commute needed ✨`);
     await sleep(1100 * speed());
   } else {
     if (algo === "Clock") {
@@ -415,7 +419,7 @@ async function stepOnce() {
       while (before.slots[h] !== null && use[h] === 1) {
         await pointNeedle(h, true);
         if (!alive()) return;
-        say("fault", "PAGE FAULT", `Page ${before.slots[h]} has R = 1. Second chance: set it to 0, move on.`);
+        say("fault", "PAGE FAULT", `Page ${before.slots[h]} has R = 1. one more chance bestie. set it to 0, move on.`);
         slotEl(h).classList.add("a");
         const cue = slotEl(h).querySelector(".cue");
         cue.textContent = "R = 0"; cue.className = "cue r0";
@@ -439,12 +443,12 @@ async function stepOnce() {
       home.className = "dpage";
       home.style.visibility = "hidden";
       $("disk").appendChild(home);
-      await fly(slot, home, s.evicted, "#ff5d67");
+      await fly(slot, home, s.evicted, "#ff5263");
       if (!alive()) return;
       home.style.visibility = "";
       home.textContent = s.evicted;
     } else {
-      say("fault", "PAGE FAULT", `Page ${s.page} isn't here, but there's a free frame.`);
+      say("fault", "PAGE FAULT", `Page ${s.page} isn't here, but there's a free frame. get in bestie`);
       slot.classList.add("a");
       await sleep(700 * speed());
       if (!alive()) return;
@@ -452,7 +456,7 @@ async function stepOnce() {
     $("wire2").classList.add("live");
     const src = document.querySelector(`#disk .dpage[data-page="${s.page}"]`) || $("disk");
     if (src !== $("disk")) src.style.visibility = "hidden";
-    await fly(src, slot, s.page, "#f5a524");
+    await fly(src, slot, s.page, "#ffc857");
     $("wire2").classList.remove("live");
     if (!alive()) return;
   }
@@ -524,7 +528,7 @@ function restart() {
   cancel();
   pos = 0;
   buildStates();
-  say("", "READY", "Press Step and watch.");
+  say("", "READY", "press Step bestie, let's see who survives");
   draw();
 }
 
@@ -564,16 +568,18 @@ $("back").onclick = () => {
 load();
 
 /* ================= Module 2: thrashing ================= */
-const COLORS = ["#5b8def", "#3ecf8e", "#f5a524", "#c084fc",
-                "#f472b6", "#22d3ee", "#a3e635", "#fb923c"];
-const NAMES = "ABCDEFGH";
+const COLORS = ["#ff8cc6", "#5ee6b0", "#ffc857", "#c9a0ff",
+                "#ff9e9e", "#7fdcff", "#c8f27a", "#ffab6b"];
+const NAMES = ["💻", "🌐", "🎧", "🎨", "📌", "🤖", "💬", "🎥"];
+const APPS = ["VS Code", "Chrome (47 tabs)", "Spotify: 1D", "Canva", "Pinterest",
+              "Android Studio", "WhatsApp", "Little Mix MVs"];
 let ramSize = 8, procs = 3, suspended = 0, sim = null, simReq = 0;
 let cells = [], starts = [], held = [], traceAt = 0, ticker = null;
 
 function renderChips() {
   $("chips").innerHTML = Array.from({ length: procs + suspended }, (_, i) =>
     i < procs
-      ? `<span class="chip" style="background:${COLORS[i]}">Process ${NAMES[i]}</span>`
+      ? `<span class="chip" style="background:${COLORS[i]}">${NAMES[i]} ${APPS[i]}</span>`
       : `<span class="chip off">&#10074;&#10074; paused</span>`).join("");
   $("procCount").textContent = procs;
   $("procs").value = procs;
@@ -634,13 +640,13 @@ async function loadSim() {
   const who = procs === 1 ? "1 process has" : `${procs} processes are sharing`;
   if (cpu >= 65) {
     a.className = "ok";
-    a.innerHTML = `RUNNING SMOOTHLY<small>${who} ${ramSize} frames. Each one can keep the pages it uses most.</small>`;
+    a.innerHTML = `SHE'S THRIVING<small>${who} ${ramSize} frames. Each one can keep the pages it uses most.</small>`;
   } else if (cpu >= 38) {
     a.className = "warn";
-    a.innerHTML = `GETTING TIGHT<small>Some processes are down to 1 frame but need 2. They keep stopping to wait for the disk.</small>`;
+    a.innerHTML = `THE FAN IS GETTING LOUD<small>Some processes are down to 1 frame but need 2. They keep stopping to wait for the disk.</small>`;
   } else {
     a.className = "bad";
-    a.innerHTML = `THRASHING<small>Most processes have 1 frame but need 2, so they keep kicking out a page they need right back.</small>`;
+    a.innerHTML = `THRASHING &#128557;<small>${procs === 6 ? "who opened Android Studio. " : ""}Most processes have 1 frame but need 2, so they keep kicking out a page they need right back.</small>`;
   }
 }
 
