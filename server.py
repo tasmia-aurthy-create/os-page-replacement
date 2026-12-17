@@ -3,11 +3,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
-from engine import fifo, lru, clock
+from engine import fifo, lru, clock, optimal
+from multiprog import simulate
 from thrashing import detect_thrashing, thrashing_summary
 
 BASE = Path(__file__).parent
-ALGOS = {"FIFO": fifo, "LRU": lru, "Clock": clock}
+ALGOS = {"FIFO": fifo, "LRU": lru, "Clock": clock, "Optimal": optimal}
 PORT = 8000
 
 
@@ -82,6 +83,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, run_all(refs, frames))
             except ValueError as e:
                 self.send_json(400, {"error": str(e)})
+
+        elif url.path == "/api/thrash":
+            query = parse_qs(url.query)
+            try:
+                procs = int(query.get("procs", ["3"])[0])
+                frames = int(query.get("frames", ["8"])[0])
+            except ValueError:
+                procs = frames = 0
+            if 1 <= procs <= 8 and frames in (8, 16):
+                self.send_json(200, simulate(procs, frames))
+            else:
+                self.send_json(400, {"error": "Use 1-8 processes and 8 or 16 frames."})
 
         else:
             self.send_json(404, {"error": "Not found"})

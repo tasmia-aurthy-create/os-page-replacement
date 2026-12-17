@@ -1,11 +1,12 @@
 """Edge-case tests. Run with:  python -m unittest -v"""
 import unittest
 
-from engine import fifo, lru, clock
+from engine import fifo, lru, clock, optimal
+from multiprog import simulate
 from server import parse_refs, parse_frames
 from thrashing import detect_thrashing, thrashing_summary
 
-ALGOS = [fifo, lru, clock]
+ALGOS = [fifo, lru, clock, optimal]
 
 
 def flagged(refs, frames, algo=lru):
@@ -52,6 +53,33 @@ class TestThrashingDetector(unittest.TestCase):
         refs = [1, 2, 3]
         _, log = lru(refs, 3)
         self.assertEqual(detect_thrashing(refs, log, 3), [])
+
+
+class TestOptimal(unittest.TestCase):
+    def test_textbook_sequence(self):
+        refs = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1]
+        self.assertEqual(optimal(refs, 3)[0], 9)
+
+    def test_never_worse_than_the_others(self):
+        refs = [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5]
+        for frames in range(2, 6):
+            best = optimal(refs, frames)[0]
+            for algo in [fifo, lru, clock]:
+                self.assertLessEqual(best, algo(refs, frames)[0])
+
+
+class TestMultiprogramming(unittest.TestCase):
+    def test_few_processes_keep_cpu_busy(self):
+        self.assertGreater(simulate(3, 8)["cpu"], 80)
+
+    def test_six_processes_thrash(self):
+        self.assertLess(simulate(6, 8)["cpu"], 38)
+
+    def test_suspending_two_recovers(self):
+        self.assertGreater(simulate(4, 8)["cpu"], 65)
+
+    def test_more_ram_helps(self):
+        self.assertGreater(simulate(6, 16)["cpu"], simulate(6, 8)["cpu"])
 
 
 class TestInput(unittest.TestCase):

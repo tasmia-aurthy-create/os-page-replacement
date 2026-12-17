@@ -6,333 +6,692 @@
 <title>Page Replacement &amp; Thrashing Visualizer</title>
 <style>
   :root {
-    --bg:#0f1117; --panel:#181b24; --border:#2a2f3d; --text:#e6e8ee;
-    --muted:#8b93a7; --accent:#5b8def; --ok:#3ecf8e; --bad:#ff6b6b; --warn:#f5a524;
+    --bg:#0b0d13; --panel:#151923; --inset:#0f121a; --border:#293041; --text:#e8ebf2;
+    --muted:#8d96ab; --accent:#5b8def; --ok:#3ecf8e; --bad:#ff5d67; --warn:#f5a524;
   }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text);
-         font-family: system-ui, Segoe UI, Roboto, sans-serif; padding:24px; }
-  h1 { margin:0 0 4px; font-size:24px; }
-  .sub { color:var(--muted); margin-bottom:20px; }
-  .panel { background:var(--panel); border:1px solid var(--border);
-           border-radius:12px; padding:16px; margin-bottom:16px; }
-  label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
-  input { background:#0f1117; color:var(--text); border:1px solid var(--border);
-          border-radius:8px; padding:10px; font-size:15px; }
-  #refs { width:100%; }
-  #frames { width:90px; }
-  .row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
-  .grow { flex:1; min-width:240px; }
-  button { background:var(--accent); color:white; border:0; border-radius:8px;
-           padding:10px 18px; font-size:15px; cursor:pointer; }
-  button:hover { filter:brightness(1.1); }
-  button.ghost { background:transparent; border:1px solid var(--border);
-                 color:var(--muted); padding:6px 12px; font-size:13px; }
-  button.ghost:hover { color:var(--text); border-color:var(--accent); }
-  .presets { margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;
-             align-items:center; color:var(--muted); font-size:13px; }
-  #error { color:var(--bad); margin-top:10px; min-height:18px; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; }
-  .card h3 { margin:0 0 8px; }
-  .big { font-size:34px; font-weight:700; }
-  .muted { color:var(--muted); font-size:13px; }
-  .bar { height:8px; background:#0f1117; border-radius:4px; margin:10px 0; overflow:hidden; }
-  .bar > div { height:100%; background:var(--bad); }
-  .badge { display:inline-block; padding:3px 10px; border-radius:999px;
-           font-size:12px; font-weight:600; }
-  .healthy { background:rgba(62,207,142,.15); color:var(--ok); }
-  .mild { background:rgba(245,165,36,.15); color:var(--warn); }
-  .thrash { background:rgba(255,107,107,.15); color:var(--bad); }
-  .tabs { display:flex; gap:8px; margin-bottom:12px; }
-  .tab { background:transparent; border:1px solid var(--border); color:var(--muted); }
-  .tab.active { background:var(--accent); color:white; border-color:var(--accent); }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th, td { padding:8px 10px; text-align:left; border-bottom:1px solid var(--border); }
-  th { color:var(--muted); font-weight:500; }
-  .fault { color:var(--bad); font-weight:600; }
-  .hit { color:var(--ok); font-weight:600; }
-  .frame { display:inline-block; min-width:28px; text-align:center; margin-right:4px;
-           padding:3px 6px; border:1px solid var(--border); border-radius:6px; }
-  .frame.new { border-color:var(--accent); background:rgba(91,141,239,.15); }
-  .scroll { max-height:420px; overflow:auto; }
-  .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
-  .controls select { background:#0f1117; color:var(--text); border:1px solid var(--border);
-                     border-radius:8px; padding:9px; }
-  .lane { display:flex; gap:14px; align-items:center; padding:10px 0;
-          border-top:1px solid var(--border); }
-  .lane .name { width:150px; flex-shrink:0; }
-  .lane .name b { display:block; }
-  .slots { display:flex; gap:8px; flex-wrap:wrap; flex:1; }
-  .slot { width:46px; height:46px; display:flex; align-items:center; justify-content:center;
-          border:1px solid var(--border); border-radius:10px; font-weight:600;
-          transition:all .25s; }
-  .slot.on-hit { border-color:var(--ok); background:rgba(62,207,142,.25);
-                 box-shadow:0 0 12px rgba(62,207,142,.45); }
-  .slot.on-fault { border-color:var(--bad); background:rgba(255,107,107,.25);
-                   box-shadow:0 0 12px rgba(255,107,107,.45); }
-  .status { width:150px; flex-shrink:0; font-size:13px; }
-  .legend { display:flex; gap:20px; flex-wrap:wrap; font-size:13px; margin:8px 0; }
-  .legend span { display:flex; gap:8px; align-items:center; }
-  #plot { position:relative; }
-  #plot svg { width:100%; display:block; }
-  #tip { position:absolute; display:none; pointer-events:none; background:#0f1117;
-         border:1px solid var(--border); border-radius:8px; padding:8px 10px;
-         font-size:12px; line-height:1.6; white-space:nowrap; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); padding:20px 14px 40px;
+         font-family:system-ui, Segoe UI, Roboto, sans-serif; }
+  .wrap { max-width:980px; margin:0 auto; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px;
+           flex-wrap:wrap; margin-bottom:14px; }
+  h1 { font-size:19px; margin:0; }
+  [hidden] { display:none !important; }
+  button, select, input { font:inherit; color:var(--text); }
+  button { background:var(--panel); border:1px solid var(--border); border-radius:10px;
+           padding:8px 14px; cursor:pointer; transition:border-color .2s, background .2s; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:disabled { opacity:.4; cursor:default; }
+  button.on, button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  select, input { background:var(--inset); border:1px solid var(--border);
+                  border-radius:10px; padding:8px 10px; min-width:0; }
+  .tabs, .row, .seg { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .controls { display:grid; gap:10px; margin-bottom:12px; }
+  .label { font-size:12px; color:var(--muted); }
+  #refs { flex:1; min-width:180px; }
+  #error { color:var(--bad); font-size:13px; }
+  #error:empty { display:none; }
+
+  .zone { background:var(--panel); border:1px solid var(--border); border-radius:16px;
+          padding:12px 14px; }
+  .zone-title { font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+                color:var(--muted); display:flex; justify-content:space-between;
+                align-items:center; gap:8px; min-height:26px; }
+  .wire { height:30px; display:flex; justify-content:center; align-items:center;
+          color:var(--border); font-size:20px; transition:color .15s, text-shadow .15s; }
+  .wire.live { color:var(--warn); text-shadow:0 0 12px var(--warn); }
+
+  #queue { display:flex; gap:8px; overflow-x:auto; padding:10px 2px 6px; scrollbar-width:thin; }
+  .req { flex:0 0 42px; height:42px; display:grid; place-items:center; border-radius:12px;
+         background:var(--inset); border:1px solid var(--border); font-weight:600;
+         transition:all .25s; }
+  .req.done { opacity:.35; }
+  .req.now { border-color:var(--accent); background:rgba(91,141,239,.22);
+             box-shadow:0 0 16px rgba(91,141,239,.55); transform:scale(1.1); }
+  .badge { letter-spacing:.06em; font-weight:700; font-size:12px; padding:5px 12px;
+           border-radius:999px; background:var(--inset); color:var(--muted); }
+  .badge.hit { background:rgba(62,207,142,.16); color:var(--ok); }
+  .badge.fault { background:rgba(245,165,36,.16); color:var(--warn); }
+  .badge.evict { background:rgba(255,93,103,.16); color:var(--bad); }
+
+  #callout { text-align:center; min-height:44px; display:grid; place-items:center;
+             font-size:16px; font-weight:600; padding:8px 4px 0; }
+  #callout.hit { color:var(--ok); } #callout.fault { color:var(--warn); }
+  #callout.evict { color:var(--bad); }
+  #frames { display:flex; justify-content:center; gap:14px; padding:26px 0 10px; }
+  #frames.clock { display:block; position:relative; width:300px; height:300px;
+                  margin:4px auto; padding:0; }
+  .slot { position:relative; width:92px; height:104px; max-width:18%; border-radius:16px;
+          border:2px dashed var(--border); background:var(--inset); display:flex;
+          flex-direction:column; align-items:center; justify-content:center; gap:4px;
+          transition:border-color .25s, background .25s, box-shadow .25s; }
+  .clock .slot { position:absolute; width:82px; height:88px; max-width:none; }
+  .slot.full { border-style:solid; border-color:#3b4660; }
+  .slot .num { font-size:34px; font-weight:700; line-height:1; transition:opacity .2s; }
+  .slot .cue { font-size:11px; color:var(--muted); text-align:center; line-height:1.2; }
+  .slot .cue.r1 { color:var(--ok); font-weight:700; font-size:13px; }
+  .slot .cue.r0 { color:var(--bad); font-weight:700; font-size:13px; }
+  .slot .lift .num, .slot.empty-now .num { opacity:0; }
+  .slot.g { border-color:var(--ok); background:rgba(62,207,142,.2);
+            box-shadow:0 0 26px rgba(62,207,142,.6); animation:pulse .65s ease; }
+  .slot.r { border-style:solid; border-color:var(--bad); background:rgba(255,93,103,.2);
+            box-shadow:0 0 26px rgba(255,93,103,.55); animation:shake .5s ease 2; }
+  .slot.a { border-style:solid; border-color:var(--warn); box-shadow:0 0 20px rgba(245,165,36,.5); }
+  @keyframes pulse { 40% { transform:scale(1.14); } }
+  @keyframes shake { 25% { transform:translateX(-6px) rotate(-2deg); }
+                     75% { transform:translateX(6px) rotate(2deg); } }
+  #needle { position:absolute; left:50%; top:50%; width:4px; height:46px; margin:-46px 0 0 -2px;
+            border-radius:4px; background:linear-gradient(var(--accent), transparent);
+            transform-origin:50% 100%; }
+  #needle::before { content:""; position:absolute; top:-12px; left:-7px;
+                    border:9px solid transparent; border-top:0; border-bottom:14px solid var(--accent); }
+  #hub { position:absolute; left:50%; top:50%; width:18px; height:18px; margin:-9px;
+         border-radius:50%; background:var(--accent); }
+
+  #disk { display:flex; gap:8px; flex-wrap:wrap; padding-top:10px; min-height:52px; }
+  .dpage { width:42px; height:42px; display:grid; place-items:center; border-radius:12px;
+           background:var(--inset); border:1px solid var(--border); color:var(--muted); font-weight:600; }
+  .flyer { position:fixed; z-index:10; width:54px; height:54px; display:grid; place-items:center;
+           border-radius:14px; font-size:24px; font-weight:700; color:#0b0d13; pointer-events:none; }
+
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px; }
+  .stat { background:var(--panel); border:1px solid var(--border); border-radius:14px;
+          padding:10px; text-align:center; }
+  .stat b { display:block; font-size:28px; }
+  .stat span { font-size:12px; color:var(--muted); }
+  #compare { margin-top:12px; display:grid; gap:7px; }
+  .cmp { display:grid; grid-template-columns:66px 1fr 76px; gap:10px; align-items:center;
+         font-size:13px; color:var(--muted); }
+  .cmp.on { color:var(--text); }
+  .track { height:10px; border-radius:6px; background:var(--inset); overflow:hidden; }
+  .track i { display:block; height:100%; background:#46516b; transition:width .4s; }
+  .cmp.on .track i { background:var(--accent); }
+
+  /* Module 2 */
+  .m2 { display:grid; gap:12px; }
+  #procs { width:100%; accent-color:var(--accent); padding:0; }
+  #chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .chip { padding:5px 10px; border-radius:999px; font-size:12px; font-weight:700; color:#0b0d13; }
+  .chip.off { background:var(--inset) !important; color:var(--muted); border:1px dashed var(--border); }
+  #ram { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding-top:10px; }
+  #ram.big { grid-template-columns:repeat(8,1fr); }
+  .cell { height:66px; border-radius:12px; display:grid; place-items:center; font-weight:700;
+          font-size:18px; border:2px dashed var(--border); color:var(--muted);
+          transition:box-shadow .2s, transform .2s; }
+  .cell.used { border-style:solid; border-color:transparent; color:#0b0d13; }
+  .cell.ok { box-shadow:0 0 0 3px var(--ok); }
+  .cell.swap { box-shadow:0 0 0 4px var(--bad), 0 0 26px var(--bad); transform:scale(1.08); }
+  .swapline { display:flex; justify-content:center; gap:50px; height:44px; align-items:center;
+              font-size:30px; }
+  .swapline span { color:var(--border); transition:color .08s, text-shadow .08s, transform .12s; }
+  .swapline span.live { color:var(--bad); text-shadow:0 0 16px var(--bad); transform:scale(1.35); }
+  .gauge { display:grid; grid-template-columns:110px 1fr 52px; gap:10px; align-items:center;
+           margin-top:12px; font-size:13px; }
+  .gauge .track { height:26px; border-radius:10px; }
+  .gauge .track i { transition:width .7s cubic-bezier(.3,.8,.3,1), background .5s; }
+  .gauge b { text-align:right; font-size:16px; }
+  #alarm { text-align:center; padding:12px; border-radius:14px; font-weight:800;
+           letter-spacing:.12em; border:1px solid; transition:all .3s; }
+  #alarm small { display:block; letter-spacing:0; font-weight:500; font-size:14px;
+                 color:var(--text); margin-top:5px; }
+  #alarm.ok { color:var(--ok); border-color:rgba(62,207,142,.4); background:rgba(62,207,142,.1); }
+  #alarm.warn { color:var(--warn); border-color:rgba(245,165,36,.45); background:rgba(245,165,36,.1); }
+  #alarm.bad { color:var(--bad); border-color:var(--bad); background:rgba(255,93,103,.13);
+               animation:alarm 1s infinite; }
+  @keyframes alarm { 50% { box-shadow:0 0 30px rgba(255,93,103,.55); } }
+  #rescue { background:var(--ok); border-color:var(--ok); color:#06130d; font-weight:700; }
+
+  @media (max-width:560px) {
+    #frames { gap:6px; }
+    #frames:not(.clock) .slot { height:92px; border-radius:12px; }
+    .slot .num { font-size:26px; }
+    #frames:not(.clock) .slot .cue { font-size:9px; }
+    #ram.big { grid-template-columns:repeat(4,1fr); }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .slot.g, .slot.r, #alarm.bad { animation:none; }
+  }
 </style>
 </head>
 <body>
-  <h1>Page Replacement &amp; Thrashing Visualizer</h1>
-  <div class="sub">Compare FIFO, LRU and Clock on the same page-request sequence.</div>
-
-  <div class="panel">
-    <div class="row">
-      <div class="grow">
-        <label for="refs">Page request sequence (numbers separated by spaces or commas)</label>
-        <input id="refs" value="7 0 1 2 0 3 0 4 2 3 0 3 2">
-      </div>
-      <div>
-        <label for="frames">Frames</label>
-        <input id="frames" type="number" min="1" max="20" value="3">
-      </div>
-      <button onclick="run()">Run</button>
+<div class="wrap">
+  <header>
+    <h1>See memory think</h1>
+    <div class="tabs">
+      <button id="tab1" class="on">1 &middot; Who gets kicked out?</button>
+      <button id="tab2">2 &middot; Too many programs</button>
     </div>
-    <div class="presets">
-      Presets:
-      <button class="ghost" onclick="preset('7 0 1 2 0 3 0 4 2 3 0 3 2',3)">Classic</button>
-      <button class="ghost" onclick="preset('1 2 3 4 1 2 5 1 2 3 4 5',3)">Belady (3 frames)</button>
-      <button class="ghost" onclick="preset('1 2 3 4 1 2 5 1 2 3 4 5',4)">Belady (4 frames)</button>
-      <button class="ghost" onclick="preset('1 2 3 4 5 1 2 3 4 5 1 2 3 4 5 1 2 3 4 5',3)">Thrashing</button>
-      <button class="ghost" onclick="preset('1 2 1 2 3 1 2 1 2 3 1 2 1 2 3',3)">Healthy</button>
-    </div>
-    <div id="error"></div>
-  </div>
+  </header>
 
-  <div class="cards" id="cards"></div>
-
-  <div class="panel" id="player" style="display:none">
+  <section id="m1">
     <div class="controls">
-      <button onclick="togglePlay()" id="playBtn">Play</button>
-      <button class="ghost" onclick="pause(); move(-1)">Back</button>
-      <button class="ghost" onclick="pause(); move(1)">Step</button>
-      <button class="ghost" onclick="pause(); pos = 0; drawPlayer()">Reset</button>
-      <select id="speed" onchange="if (timer) { pause(); togglePlay(); }">
-        <option value="1200">Slow</option>
-        <option value="700" selected>Normal</option>
-        <option value="250">Fast</option>
-      </select>
-      <span class="muted" id="progress"></span>
+      <div class="row">
+        <div class="seg" id="algos"></div>
+        <span class="label">Frames</span>
+        <div class="seg" id="frameBtns"></div>
+      </div>
+      <div class="row">
+        <select id="preset" aria-label="Preset workload">
+          <option value="7 0 1 2 0 3 0 4 2 3 0 3 2">Classic</option>
+          <option value="1 2 3 4 1 2 5 1 2 3 4 5">Belady's anomaly (try FIFO: 3 vs 4 frames)</option>
+          <option value="1 2 1 2 3 1 2 1 2 3 1 2 1 2 3">Looping hotset</option>
+          <option value="0 1 2 3 4 5 6 7 8 9">Sequential scan</option>
+          <option value="1 2 3 4 5 1 2 3 4 5 1 2 3 4 5 1 2 3 4 5">Thrashing spike</option>
+          <option value="">Custom...</option>
+        </select>
+        <input id="refs" aria-label="Page requests" value="7 0 1 2 0 3 0 4 2 3 0 3 2">
+        <button id="load">Load</button>
+      </div>
+      <div class="row">
+        <button id="play" class="primary">&#9654; Auto-Play</button>
+        <button id="step">Step</button>
+        <button id="back">Back</button>
+        <button id="reset">Reset</button>
+        <select id="speed" aria-label="Speed">
+          <option value="1.6">Slow</option>
+          <option value="1" selected>Normal</option>
+          <option value="0.45">Fast</option>
+        </select>
+      </div>
+      <div id="error"></div>
     </div>
-    <div id="lanes"></div>
-  </div>
 
-  <div class="panel" id="chart" style="display:none">
-    <b>Fault rate so far</b>
-    <div class="muted">Faults &divide; requests. Lower is better. Press Play to draw it.</div>
-    <div class="legend" id="legend"></div>
-    <div id="plot"><div id="svgbox"></div><div id="tip"></div></div>
-  </div>
+    <div class="zone">
+      <div class="zone-title"><span>CPU is asking for</span><span class="badge" id="badge">READY</span></div>
+      <div id="queue"></div>
+    </div>
+    <div class="wire" id="wire1">&#8595;</div>
+    <div class="zone" id="ramZone">
+      <div class="zone-title"><span>RAM &middot; fast, but tiny</span><span id="progress"></span></div>
+      <div id="frames"></div>
+      <div id="callout"></div>
+    </div>
+    <div class="wire" id="wire2">&#8645;</div>
+    <div class="zone">
+      <div class="zone-title"><span>Disk &middot; huge, but slow</span></div>
+      <div id="disk"></div>
+    </div>
 
-  <div class="panel" id="detail" style="display:none">
-    <div class="tabs" id="tabs"></div>
-    <div class="scroll"><table>
-      <thead><tr><th>Step</th><th>Page</th><th>Result</th><th>Evicted</th><th>Frames</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table></div>
-  </div>
+    <div class="stats">
+      <div class="stat"><b id="hits" style="color:var(--ok)">0</b><span>Hits</span></div>
+      <div class="stat"><b id="faults" style="color:var(--warn)">0</b><span>Page faults</span></div>
+      <div class="stat"><b id="rate">0%</b><span>Fault rate</span></div>
+    </div>
+    <div class="zone" style="margin-top:12px">
+      <div class="zone-title"><span>Same requests, every algorithm &middot; faults so far</span></div>
+      <div id="compare"></div>
+    </div>
+  </section>
+
+  <section id="m2" class="m2" hidden>
+    <div class="zone">
+      <div class="zone-title"><span>Active processes</span><b id="procCount" style="font-size:18px;color:var(--text)">3</b></div>
+      <input type="range" id="procs" min="1" max="8" value="3" aria-label="Active processes">
+      <div id="chips"></div>
+      <div class="row" style="margin-top:12px">
+        <span class="label">Total RAM frames</span>
+        <button data-ram="8" class="on">8</button>
+        <button data-ram="16">16</button>
+      </div>
+    </div>
+    <div id="alarm" class="ok"></div>
+    <div class="zone">
+      <div class="zone-title"><span>RAM &middot; one color per process</span></div>
+      <div id="ram"></div>
+      <div class="swapline"><span id="down">&#8595;</span><span id="up">&#8593;</span></div>
+      <div class="zone-title" style="justify-content:center">Disk / swap</div>
+      <div class="gauge"><span>CPU doing work</span><div class="track"><i id="cpuBar"></i></div><b id="cpuVal"></b></div>
+      <div class="gauge"><span>Waiting on disk</span><div class="track"><i id="diskBar"></i></div><b id="diskVal"></b></div>
+    </div>
+    <div class="row" style="justify-content:center">
+      <button id="rescue">Suspend 2 processes</button>
+      <button id="resume">Resume them</button>
+    </div>
+  </section>
+</div>
 
 <script>
-  let DATA = null;
-  let current = "FIFO";
-  let pos = 0;        // how many requests have been played so far
-  let timer = null;
-  const HINTS = { FIFO: "oldest → newest", LRU: "least → most recent", Clock: "fixed slots" };
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-  function pause() {
-    clearInterval(timer);
-    timer = null;
-    document.getElementById("playBtn").textContent = "Play";
-  }
+/* ================= Module 1: page replacement ================= */
+const ALGOS = ["FIFO", "LRU", "Clock", "Optimal"];
+let data = null, algo = "FIFO", frameCount = 3;
+let pos = 0;          // requests fully played
+let states = [];      // states[k] = what sits in each slot after k requests
+let playing = false, busy = false, gen = 0;
+let needleAngle = 0;
 
-  function move(d) {
-    pos = Math.max(0, Math.min(DATA.requests.length, pos + d));
-    drawPlayer();
-  }
-
-  function togglePlay() {
-    if (timer) { pause(); return; }
-    if (pos === DATA.requests.length) pos = 0;
-    move(1);
-    timer = setInterval(() => {
-      if (pos >= DATA.requests.length) pause(); else move(1);
-    }, +document.getElementById("speed").value);
-    document.getElementById("playBtn").textContent = "Pause";
-  }
-
-  const SERIES = { FIFO: ["#338ced", ""], LRU: ["#e76624", "8 5"], Clock: ["#00a888", "2 4"] };
-  const W = 1000, H = 230, L = 46, R = 14, T = 10, B = 26;
-  const X = i => L + (DATA.requests.length < 2 ? 0 : i * (W - L - R) / (DATA.requests.length - 1));
-  const Y = v => T + (100 - v) * (H - T - B) / 100;
-
-  function rates(log) {
-    let f = 0;
-    return log.map((s, i) => { f += s.fault; return 100 * f / (i + 1); });
-  }
-
-  function drawChart() {
-    document.getElementById("chart").style.display = "block";
-    const n = DATA.requests.length;
-    let svg = "";
-    [0, 25, 50, 75, 100].forEach(v => {
-      svg += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a2f3d"/>
-              <text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#8b93a7">${v}%</text>`;
-    });
-    svg += `<text x="${L}" y="${H - 6}" font-size="11" fill="#8b93a7">request 1</text>`;
-    if (n > 1) svg += `<text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="11" fill="#8b93a7">request ${n}</text>`;
-    let legend = "";
-    for (const [name, a] of Object.entries(DATA.algorithms)) {
-      const [color, dash] = SERIES[name];
-      const r = rates(a.log).slice(0, pos);
-      if (r.length) {
-        svg += `<polyline fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="${dash}"
-                  stroke-linejoin="round" points="${r.map((v, i) => X(i) + "," + Y(v)).join(" ")}"/>
-                <circle cx="${X(r.length - 1)}" cy="${Y(r[r.length - 1])}" r="4" fill="${color}"
-                  stroke="#181b24" stroke-width="2"/>`;
-      }
-      legend += `<span><svg width="30" height="8"><line x1="0" x2="30" y1="4" y2="4" stroke="${color}"
-                   stroke-width="2" stroke-dasharray="${dash}"/></svg>${name}
-                   ${r.length ? Math.round(r[r.length - 1]) + "%" : ""}</span>`;
-    }
-    svg += `<line id="cross" y1="${T}" y2="${H - B}" stroke="#8b93a7" visibility="hidden"/>`;
-    document.getElementById("legend").innerHTML = legend;
-    document.getElementById("svgbox").innerHTML =
-      `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Fault rate over time for each algorithm">${svg}</svg>`;
-  }
-
-  const plot = document.getElementById("plot");
-  plot.addEventListener("mousemove", e => {
-    if (!DATA || !pos) return;
-    const box = plot.getBoundingClientRect();
-    const x = (e.clientX - box.left) * W / box.width;
-    const step = (W - L - R) / Math.max(1, DATA.requests.length - 1);
-    const i = Math.max(0, Math.min(pos - 1, Math.round((x - L) / step)));
-    const c = document.getElementById("cross");
-    c.setAttribute("x1", X(i)); c.setAttribute("x2", X(i)); c.setAttribute("visibility", "visible");
-    const tip = document.getElementById("tip");
-    tip.innerHTML = `<b>After request ${i + 1}</b><br>` + Object.entries(DATA.algorithms)
-      .map(([name, a]) => `${name}: ${Math.round(rates(a.log)[i])}%`).join("<br>");
-    tip.style.display = "block";
-    const px = X(i) * box.width / W;
-    tip.style.left = (px > box.width - 160 ? px - 150 : px + 12) + "px";
-    tip.style.top = "10px";
-  });
-  plot.addEventListener("mouseleave", () => {
-    document.getElementById("tip").style.display = "none";
-    document.getElementById("cross")?.setAttribute("visibility", "hidden");
-  });
-
-  function drawPlayer() {
-    drawChart();
-    const total = DATA.requests.length;
-    document.getElementById("player").style.display = "block";
-    document.getElementById("progress").textContent = pos === 0
-      ? `Ready: ${total} requests`
-      : `Request ${pos} of ${total}: page ${DATA.requests[pos - 1]}`;
-    document.getElementById("lanes").innerHTML = Object.entries(DATA.algorithms).map(([name, a]) => {
-      const s = pos ? a.log[pos - 1] : null;
-      let slots = "";
-      for (let k = 0; k < DATA.frames; k++) {
-        const p = s && k < s.memory.length ? s.memory[k] : null;
-        const cls = s && p === s.page ? (s.fault ? "on-fault" : "on-hit") : "";
-        slots += `<div class="slot ${cls}">${p === null ? "" : p}</div>`;
-      }
-      const faults = a.log.slice(0, pos).filter(x => x.fault).length;
-      let msg = "";
-      if (s) msg = s.fault
-        ? `<span class="fault">FAULT</span>` + (s.evicted === null ? "" : `, evicted ${s.evicted}`)
-        : `<span class="hit">HIT</span>`;
-      return `<div class="lane">
-        <div class="name"><b>${name}</b><span class="muted">${HINTS[name]}</span></div>
-        <div class="slots">${slots}</div>
-        <div class="status">${msg}<div class="muted">Faults so far: ${faults}</div></div>
-      </div>`;
-    }).join("");
-  }
-
-  function preset(refs, frames) {
-    document.getElementById("refs").value = refs;
-    document.getElementById("frames").value = frames;
-    run();
-  }
-
-  async function run() {
-    const refs = document.getElementById("refs").value;
-    const frames = document.getElementById("frames").value;
-    const err = document.getElementById("error");
-    err.textContent = "";
-    try {
-      const res = await fetch("/api/run?refs=" + encodeURIComponent(refs) +
-                              "&frames=" + encodeURIComponent(frames));
-      const data = await res.json();
-      if (!res.ok) { err.textContent = data.error; return; }
-      DATA = data;
-      pause();
-      pos = 0;
-      render();
-      drawPlayer();
-    } catch (e) {
-      err.textContent = "Could not reach the server. Is server.py running?";
+function buildStates() {
+  const log = data.algorithms[algo].log;
+  let slots = Array(data.frames).fill(null);
+  states = [{ slots: [...slots], use: Array(data.frames).fill(0), hand: 0 }];
+  for (const s of log) {
+    if (algo === "Clock") {
+      states.push({ slots: [...s.memory], use: [...s.use], hand: s.hand });
+    } else {
+      if (s.fault) slots[slots.indexOf(s.evicted)] = s.page;   // evicted is null -> first empty slot
+      states.push({ slots: [...slots] });
     }
   }
+}
 
-  function verdict(a) {
-    if (a.windows === 0) return ["Too short to judge", "mild"];
-    if (a.thrashing_pct > 50) return ["Thrashing", "thrash"];
-    if (a.thrashing_pct > 0) return ["Some thrashing", "mild"];
-    return ["Healthy", "healthy"];
+function cueFor(page, k, i) {
+  if (page === null) return ["empty", ""];
+  const log = data.algorithms[algo].log, refs = data.requests;
+  if (algo === "Clock") return states[k].use[i] ? ["R = 1", "r1"] : ["R = 0", "r0"];
+  if (algo === "FIFO") {
+    let j = k - 1;
+    while (!(log[j].fault && log[j].page === page)) j--;
+    return ["age " + (k - 1 - j), ""];
   }
-
-  function render() {
-    const algos = DATA.algorithms;
-    const total = DATA.requests.length;
-
-    // Summary cards
-    document.getElementById("cards").innerHTML = Object.keys(algos).map(name => {
-      const a = algos[name];
-      const [label, cls] = verdict(a);
-      const faultPct = Math.round(100 * a.faults / total);
-      return `<div class="panel card">
-        <h3>${name}</h3>
-        <div class="big">${a.faults} <span class="muted">faults / ${total}</span></div>
-        <div class="bar"><div style="width:${faultPct}%"></div></div>
-        <div class="muted">Hit rate: ${a.hit_rate}%</div>
-        <div class="muted" style="margin:6px 0">Thrashing windows: ${a.flagged}/${a.windows}</div>
-        <span class="badge ${cls}">${label}</span>
-      </div>`;
-    }).join("");
-
-    // Tabs
-    document.getElementById("detail").style.display = "block";
-    document.getElementById("tabs").innerHTML = Object.keys(algos).map(name =>
-      `<button class="tab ${name === current ? "active" : ""}"
-               onclick="selectTab('${name}')">${name}</button>`).join("");
-
-    // Step table
-    const log = algos[current].log;
-    document.getElementById("rows").innerHTML = log.map((s, i) => {
-      const frames = s.memory.map(p =>
-        `<span class="frame ${s.fault && p === s.page ? "new" : ""}">${p === null ? "–" : p}</span>`
-      ).join("");
-      return `<tr>
-        <td>${i + 1}</td><td>${s.page}</td>
-        <td class="${s.fault ? "fault" : "hit"}">${s.fault ? "FAULT" : "HIT"}</td>
-        <td>${s.evicted === null ? "–" : s.evicted}</td>
-        <td>${frames}</td></tr>`;
-    }).join("");
+  if (algo === "LRU") {
+    const ago = k - 1 - refs.lastIndexOf(page, k - 1);
+    return [ago ? "used " + ago + " ago" : "used just now", ""];
   }
+  const next = refs.indexOf(page, k);
+  return [next < 0 ? "never again" : "needed in " + (next - k + 1), ""];
+}
 
-  function selectTab(name) { current = name; render(); }
+function slotEl(i) { return document.querySelectorAll("#frames .slot")[i]; }
 
-  run();
+function pointNeedle(i, animate) {
+  const n = $("needle");
+  if (!n) return Promise.resolve();
+  const target = i * 360 / data.frames;
+  let to = needleAngle + ((target - needleAngle) % 360 + 360) % 360;   // always clockwise
+  if (!animate) to = target;
+  n.style.transition = animate ? `transform ${350 * speed()}ms ease` : "none";
+  n.style.transform = `rotate(${to}deg)`;
+  needleAngle = to;
+  return sleep(animate ? 360 * speed() : 0);
+}
+
+function draw() {
+  const k = pos, st = states[k], total = data.requests.length;
+  const box = $("frames");
+  box.className = algo === "Clock" ? "clock" : "";
+  let html = st.slots.map((p, i) => {
+    const [cue, cls] = cueFor(p, k, i);
+    let style = "";
+    if (algo === "Clock") {
+      const a = i * 2 * Math.PI / data.frames;
+      style = `style="left:${109 + 108 * Math.sin(a)}px;top:${106 - 106 * Math.cos(a)}px"`;
+    }
+    return `<div class="slot ${p === null ? "" : "full"}" ${style}>
+      <span class="num">${p === null ? "" : p}</span><span class="cue ${cls}">${cue}</span></div>`;
+  }).join("");
+  if (algo === "Clock") html += `<div id="needle"></div><div id="hub"></div>`;
+  box.innerHTML = html;
+  if (algo === "Clock") pointNeedle(st.hand, false);
+
+  $("queue").innerHTML = data.requests.map((p, i) =>
+    `<div class="req ${i < k ? "done" : ""}">${p}</div>`).join("");
+  const q = $("queue"), nextChip = q.children[Math.min(k, total - 1)];
+  q.scrollLeft = nextChip.offsetLeft - q.offsetLeft - 80;
+
+  const inRam = new Set(st.slots);
+  $("disk").innerHTML = [...new Set(data.requests)].sort((a, b) => a - b)
+    .filter(p => !inRam.has(p))
+    .map(p => `<div class="dpage" data-page="${p}">${p}</div>`).join("");
+
+  const log = data.algorithms[algo].log;
+  const faults = log.slice(0, k).filter(s => s.fault).length;
+  $("hits").textContent = k - faults;
+  $("faults").textContent = faults;
+  $("rate").textContent = (k ? Math.round(100 * faults / k) : 0) + "%";
+  $("progress").textContent = k + " / " + total;
+  $("compare").innerHTML = ALGOS.map(name => {
+    const f = data.algorithms[name].log.slice(0, k).filter(s => s.fault).length;
+    return `<div class="cmp ${name === algo ? "on" : ""}"><span>${name}</span>
+      <div class="track"><i style="width:${100 * f / total}%"></i></div>
+      <span>${f} fault${f === 1 ? "" : "s"}</span></div>`;
+  }).join("");
+  $("back").disabled = k === 0 || busy;
+  $("step").disabled = k === total || busy || playing;
+}
+
+function say(kind, badge, text) {
+  $("badge").className = "badge " + kind;
+  $("badge").textContent = badge;
+  $("callout").className = kind;
+  $("callout").textContent = text;
+}
+
+const speed = () => +$("speed").value;
+
+async function fly(from, to, text, color) {
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const f = document.createElement("div");
+  f.className = "flyer";
+  f.textContent = text;
+  f.style.background = color;
+  f.style.boxShadow = `0 0 24px ${color}`;
+  document.body.appendChild(f);
+  const at = r => `translate(${r.left + r.width / 2 - 27}px, ${r.top + r.height / 2 - 27}px)`;
+  f.style.left = f.style.top = "0";
+  const anim = f.animate([{ transform: at(a) }, { transform: at(b) }],
+    { duration: 750 * speed(), easing: "cubic-bezier(.45,.05,.25,1)", fill: "forwards" });
+  try { await anim.finished; } finally { f.remove(); }
+}
+
+function victimReason(page, k) {
+  const refs = data.requests;
+  if (algo === "FIFO") return "oldest in RAM";
+  if (algo === "LRU") return "unused the longest";
+  if (algo === "Clock") return "R = 0, its second chance is used up";
+  const next = refs.indexOf(page, k + 1);
+  return next < 0 ? "never needed again" : "not needed for the longest time";
+}
+
+async function stepOnce() {
+  if (busy || pos >= data.requests.length) return;
+  busy = true;
+  const mine = ++gen, alive = () => mine === gen;
+  const k = pos, s = data.algorithms[algo].log[k], before = states[k], after = states[k + 1];
+  draw();
+  const chip = $("queue").children[k];
+  chip.classList.add("now");
+  say("", "CHECKING RAM", `Is page ${s.page} in RAM?`);
+  $("wire1").classList.add("live");
+  await fly(chip, $("frames"), s.page, "#5b8def");
+  $("wire1").classList.remove("live");
+  if (!alive()) return;
+
+  const i = after.slots.indexOf(s.page), slot = slotEl(i);
+  if (!s.fault) {
+    slot.classList.add("g");
+    if (algo === "Clock") {
+      const cue = slot.querySelector(".cue");
+      cue.textContent = "R = 1"; cue.className = "cue r1";
+    }
+    say("hit", "HIT", `Page ${s.page} is already here. No disk trip.`);
+    await sleep(1100 * speed());
+  } else {
+    if (algo === "Clock") {
+      // Replay the hand: every R = 1 it passes drops to R = 0.
+      let h = before.hand;
+      const use = [...before.use];
+      while (before.slots[h] !== null && use[h] === 1) {
+        await pointNeedle(h, true);
+        if (!alive()) return;
+        say("fault", "PAGE FAULT", `Page ${before.slots[h]} has R = 1. Second chance: set it to 0, move on.`);
+        slotEl(h).classList.add("a");
+        const cue = slotEl(h).querySelector(".cue");
+        cue.textContent = "R = 0"; cue.className = "cue r0";
+        use[h] = 0;
+        await sleep(850 * speed());
+        if (!alive()) return;
+        slotEl(h).classList.remove("a");
+        h = (h + 1) % data.frames;
+      }
+      await pointNeedle(h, true);
+      if (!alive()) return;
+    }
+    if (s.evicted !== null) {
+      slot.classList.add("r");
+      say("evict", "PAGE FAULT", `Evicting Page ${s.evicted} — ${victimReason(s.evicted, k)}`);
+      await sleep(1250 * speed());
+      if (!alive()) return;
+      slot.classList.add("empty-now");
+      $("wire2").classList.add("live");
+      const home = document.createElement("div");
+      home.className = "dpage";
+      home.style.visibility = "hidden";
+      $("disk").appendChild(home);
+      await fly(slot, home, s.evicted, "#ff5d67");
+      if (!alive()) return;
+      home.style.visibility = "";
+      home.textContent = s.evicted;
+    } else {
+      say("fault", "PAGE FAULT", `Page ${s.page} isn't here, but there's a free frame.`);
+      slot.classList.add("a");
+      await sleep(700 * speed());
+      if (!alive()) return;
+    }
+    $("wire2").classList.add("live");
+    const src = document.querySelector(`#disk .dpage[data-page="${s.page}"]`) || $("disk");
+    if (src !== $("disk")) src.style.visibility = "hidden";
+    await fly(src, slot, s.page, "#f5a524");
+    $("wire2").classList.remove("live");
+    if (!alive()) return;
+  }
+  pos = k + 1;
+  busy = false;
+  draw();
+  $("queue").children[k].classList.add("now");
+  if (!s.fault) slotEl(i).classList.add("g");
+  if (pos === data.requests.length) {
+    const a = data.algorithms[algo];
+    const verdict = a.windows === 0 ? "too short for the thrashing detector to judge"
+      : a.flagged ? `thrashing detected in ${a.flagged} of ${a.windows} windows` : "no thrashing detected";
+    $("callout").textContent = `Done: ${a.faults} faults with ${algo}, ${verdict}.`;
+  }
+}
+
+function stop() {
+  playing = false;
+  $("play").innerHTML = "&#9654; Auto-Play";
+}
+
+function cancel() {
+  gen++;
+  busy = false;
+  stop();
+  document.querySelectorAll(".flyer").forEach(f => f.remove());
+  $("wire1").classList.remove("live");
+  $("wire2").classList.remove("live");
+}
+
+async function togglePlay() {
+  if (playing) { stop(); draw_controls(); return; }
+  if (pos === data.requests.length && !busy) pos = 0;
+  playing = true;
+  $("play").innerHTML = "&#10074;&#10074; Pause";
+  while (playing && pos < data.requests.length) {
+    if (busy) { await sleep(100); continue; }
+    await stepOnce();
+    if (playing) await sleep(250 * speed());
+  }
+  stop();
+  if (!busy) draw_controls();
+}
+
+function draw_controls() {
+  $("back").disabled = pos === 0 || busy;
+  $("step").disabled = pos === data.requests.length || busy;
+}
+
+async function load() {
+  cancel();
+  const mine = gen;
+  $("error").textContent = "";
+  try {
+    const res = await fetch("/api/run?refs=" + encodeURIComponent($("refs").value) +
+                            "&frames=" + frameCount);
+    const json = await res.json();
+    if (mine !== gen) return;
+    if (!res.ok) { $("error").textContent = json.error; return; }
+    data = json;
+  } catch (e) {
+    $("error").textContent = "Could not reach the server. Is server.py running?";
+    return;
+  }
+  restart();
+}
+
+function restart() {
+  cancel();
+  pos = 0;
+  buildStates();
+  say("", "READY", "Press Step and watch.");
+  draw();
+}
+
+function buttons(box, values, current, pick) {
+  box.innerHTML = "";
+  values.forEach(v => {
+    const b = document.createElement("button");
+    b.textContent = v;
+    b.classList.toggle("on", v === current);
+    b.onclick = () => {
+      [...box.children].forEach(x => x.classList.toggle("on", x === b));
+      pick(v);
+    };
+    box.appendChild(b);
+  });
+}
+
+buttons($("algos"), ALGOS, algo, v => { algo = v; if (data) restart(); });
+buttons($("frameBtns"), [2, 3, 4, 5], frameCount, v => { frameCount = v; load(); });
+$("preset").onchange = e => {
+  if (e.target.value) { $("refs").value = e.target.value; load(); }
+  else { $("refs").focus(); $("refs").select(); }
+};
+$("refs").oninput = () => { $("preset").value = ""; };
+$("refs").onkeydown = e => { if (e.key === "Enter") load(); };
+$("load").onclick = load;
+$("play").onclick = () => data && togglePlay();
+$("step").onclick = () => data && !playing && stepOnce();
+$("reset").onclick = () => data && restart();
+$("back").onclick = () => {
+  if (!data || pos === 0 || busy) return;
+  stop();
+  pos--;
+  say("", "READY", "");
+  draw();
+};
+load();
+
+/* ================= Module 2: thrashing ================= */
+const COLORS = ["#5b8def", "#3ecf8e", "#f5a524", "#c084fc",
+                "#f472b6", "#22d3ee", "#a3e635", "#fb923c"];
+const NAMES = "ABCDEFGH";
+let ramSize = 8, procs = 3, suspended = 0, sim = null, simReq = 0;
+let cells = [], starts = [], held = [], traceAt = 0, ticker = null;
+
+function renderChips() {
+  $("chips").innerHTML = Array.from({ length: procs + suspended }, (_, i) =>
+    i < procs
+      ? `<span class="chip" style="background:${COLORS[i]}">Process ${NAMES[i]}</span>`
+      : `<span class="chip off">&#10074;&#10074; paused</span>`).join("");
+  $("procCount").textContent = procs;
+  $("procs").value = procs;
+  $("rescue").disabled = procs < 3;
+  $("resume").hidden = suspended === 0;
+}
+
+function paintCells() {
+  cells.forEach(c => { c.className = "cell"; c.style.background = ""; c.textContent = ""; });
+  held.forEach((pages, pid) => pages.forEach((page, j) => {
+    const c = cells[starts[pid] + j];
+    if (page === null) return;
+    c.className = "cell used";
+    c.style.background = COLORS[pid];
+    c.textContent = NAMES[pid] + page;
+  }));
+}
+
+async function loadSim() {
+  renderChips();
+  const mine = ++simReq;
+  let json;
+  try {
+    const res = await fetch(`/api/thrash?procs=${procs}&frames=${ramSize}`);
+    json = await res.json();
+    if (!res.ok) throw new Error(json.error);
+  } catch (e) {
+    if (mine === simReq) {
+      $("alarm").className = "warn";
+      $("alarm").textContent = "Could not reach the server. Is server.py running?";
+    }
+    return;
+  }
+  if (mine !== simReq) return;
+  sim = json;
+  traceAt = 0;
+  $("ram").classList.toggle("big", ramSize === 16);
+  $("ram").innerHTML = '<div class="cell"></div>'.repeat(ramSize);
+  cells = [...$("ram").children];
+  let at = 0;
+  starts = sim.slices.map(n => { const s = at; at += n; return s; });
+  held = sim.slices.map(n => Array(n).fill(null));
+  // Start with each process already holding some of its pages.
+  held.forEach(h => h.forEach((_, j) => h[j] = j));
+  paintCells();
+
+  const cpu = sim.cpu;
+  const color = cpu >= 65 ? "var(--ok)" : cpu >= 38 ? "var(--warn)" : "var(--bad)";
+  $("cpuBar").style.width = cpu + "%";
+  $("cpuBar").style.background = color;
+  $("cpuVal").textContent = cpu + "%";
+  $("cpuVal").style.color = color;
+  $("diskBar").style.width = sim.disk + "%";
+  $("diskBar").style.background = sim.disk > 62 ? "var(--bad)" : sim.disk > 35 ? "var(--warn)" : "var(--ok)";
+  $("diskVal").textContent = sim.disk + "%";
+
+  const a = $("alarm");
+  const who = procs === 1 ? "1 process has" : `${procs} processes are sharing`;
+  if (cpu >= 65) {
+    a.className = "ok";
+    a.innerHTML = `RUNNING SMOOTHLY<small>${who} ${ramSize} frames. Each one can keep the pages it uses most.</small>`;
+  } else if (cpu >= 38) {
+    a.className = "warn";
+    a.innerHTML = `GETTING TIGHT<small>Some processes are down to 1 frame but need 2. They keep stopping to wait for the disk.</small>`;
+  } else {
+    a.className = "bad";
+    a.innerHTML = `THRASHING<small>Most processes have 1 frame but need 2, so they keep kicking out a page they need right back.</small>`;
+  }
+}
+
+function pulse(el, cls, ms) {
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), ms);
+}
+
+function tick() {
+  if (!sim || $("m2").hidden) return;
+  const e = sim.trace[traceAt];
+  traceAt = (traceAt + 1) % sim.trace.length;
+  const h = held[e.pid];
+  let j = h.indexOf(e.page);
+  if (j < 0) {                       // page isn't showing: swap it in
+    j = e.evicted !== null && h.includes(e.evicted) ? h.indexOf(e.evicted)
+      : h.includes(null) ? h.indexOf(null) : h.findIndex(p => !e.memory.includes(p));
+    if (j < 0) j = 0;
+    h[j] = e.page;
+  }
+  paintCells();
+  const c = cells[starts[e.pid] + j];
+  if (e.fault) {
+    pulse(c, "swap", 230);
+    pulse($("down"), "live", 190);
+    pulse($("up"), "live", 190);
+  } else {
+    pulse(c, "ok", 120);
+  }
+}
+
+$("procs").oninput = e => { procs = +e.target.value; suspended = 0; loadSim(); };
+document.querySelectorAll("[data-ram]").forEach(b => b.onclick = () => {
+  ramSize = +b.dataset.ram;
+  document.querySelectorAll("[data-ram]").forEach(x => x.classList.toggle("on", x === b));
+  loadSim();
+});
+$("rescue").onclick = () => { if (procs < 3) return; procs -= 2; suspended += 2; loadSim(); };
+$("resume").onclick = () => { procs += suspended; suspended = 0; loadSim(); };
+
+function show(n) {
+  if (n === 2 && data && (busy || playing)) { cancel(); draw(); }
+  $("m1").hidden = n !== 1;
+  $("m2").hidden = n !== 2;
+  $("tab1").classList.toggle("on", n === 1);
+  $("tab2").classList.toggle("on", n === 2);
+  clearInterval(ticker);
+  if (n === 2) { loadSim(); ticker = setInterval(tick, 260); }
+}
+$("tab1").onclick = () => show(1);
+$("tab2").onclick = () => show(2);
 </script>
 </body>
 </html>

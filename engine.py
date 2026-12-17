@@ -57,8 +57,8 @@ def clock(requests, frames):
     for page in requests:
         if page in slots:
             use[slots.index(page)] = 1   # hit: give it a second chance
-            log.append({"page": page, "fault": False,
-                        "evicted": None, "memory": list(slots)})
+            log.append({"page": page, "fault": False, "evicted": None,
+                        "memory": list(slots), "use": list(use), "hand": hand})
         else:
             faults += 1
             evicted = None
@@ -71,8 +71,34 @@ def clock(requests, frames):
                     break
                 use[hand] = 0            # clear the use bit, move on
                 hand = (hand + 1) % frames
+            log.append({"page": page, "fault": True, "evicted": evicted,
+                        "memory": list(slots), "use": list(use), "hand": hand})
+
+    return faults, log
+
+
+def optimal(requests, frames):
+    """Belady's optimal: evict the page whose next use is farthest away.
+    Needs to know the future, so it's a benchmark no real OS can run."""
+    memory = []
+    log = []
+    faults = 0
+
+    for i, page in enumerate(requests):
+        if page in memory:
+            log.append({"page": page, "fault": False,
+                        "evicted": None, "memory": list(memory)})
+        else:
+            faults += 1
+            evicted = None
+            if len(memory) == frames:
+                future = requests[i + 1:]
+                evicted = max(memory, key=lambda p: future.index(p)
+                              if p in future else len(future))
+                memory.remove(evicted)
+            memory.append(page)
             log.append({"page": page, "fault": True,
-                        "evicted": evicted, "memory": list(slots)})
+                        "evicted": evicted, "memory": list(memory)})
 
     return faults, log
 
