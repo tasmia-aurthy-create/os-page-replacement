@@ -4,7 +4,15 @@ When RAM is full, which page should an operating system throw out? And how can y
 
 This project answers both visually, in two hands-on modules. **Who gets kicked out?** animates pages moving between the CPU, RAM and disk under FIFO, LRU, Clock (Second-Chance) or Optimal. **Too many programs** lets you add processes until the system thrashes, then rescue it by suspending some.
 
-![Dashboard showing FIFO, LRU and Clock compared, with animated frames and a fault rate chart](screenshot.png)
+## Demo video
+
+
+
+Uploading Page_Replacement_Demo_for_GitHub.mp4…
+
+
+
+(4+ min walkthrough with voiceover. The last minute shows the unofficial `GirlyPop` branch.)
 
 ## Features
 
@@ -15,6 +23,7 @@ This project answers both visually, in two hands-on modules. **Who gets kicked o
 - Thrashing detection from re-fault rate + working-set size
 - Presets, including Belady's anomaly (where giving FIFO *more* memory causes *more* faults)
 - Zero dependencies: Python standard library + plain HTML, CSS and JavaScript
+> Just for fun: the `GirlyPop` branch has a pink UI theme (`git checkout GirlyPop`). The official submission is `main`.
 
 ## Run it
 
