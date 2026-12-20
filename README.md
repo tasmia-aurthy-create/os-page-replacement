@@ -7,9 +7,7 @@ This project answers both visually, in two hands-on modules. **Who gets kicked o
 ## Demo video
 
 
-
-Uploading Page_Replacement_Demo_for_GitHub.mp4…
-
+https://github.com/user-attachments/assets/95409796-0e43-4040-827d-8940b0ee399b
 
 
 (4+ min walkthrough with voiceover. The last minute shows the unofficial `GirlyPop` branch.)
@@ -35,6 +33,8 @@ cd os-page-replacement
 python server.py
 ```
 
+On Mac or Linux, use `python3 server.py`.
+
 Then open http://localhost:8000
 
 ## Run the tests
@@ -45,16 +45,11 @@ python -m unittest -v
 
 ## How thrashing is detected
 
-A sliding window (at least 10 requests, and at least twice the number of frames) is flagged when both are true:
-
-1. More than half of its requests are faults on pages that were **already used before**. First-time faults are ignored, since no amount of RAM prevents them.
-2. Its **working set** (the number of distinct pages in the window) is larger than the number of frames.
-
-This is a heuristic for teaching and visualization.
+The detector runs in the replacement sandbox and gives the "thrashing detected in X of Y windows" summary at the end of a run. The thrashing simulator's alarm works differently: it goes by CPU utilization (green at 65% or more, amber from 38% to 64%, red below 38%).
 
 ## How the thrashing simulator works
 
-RAM is split between the active processes, each process runs the project's LRU inside its share, and the fault rate is measured. CPU utilization is then estimated with a simple cost model (1 tick per memory access, 6 extra ticks per page fault). It doesn't measure your computer's real CPU or disk.
+RAM is split evenly between the active processes. Each process needs 3 pages (two used constantly), so none gets more than 3 frames, and a process squeezed down to 1 frame faults constantly. Each process runs the project's LRU inside its share, and the fault rate is measured. CPU utilization is then estimated with a simple cost model (1 tick per memory access, 6 extra ticks per page fault). It doesn't measure your computer's real CPU or disk.
 
 ## Project structure
 
